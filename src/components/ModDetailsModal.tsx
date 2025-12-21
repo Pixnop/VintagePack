@@ -54,21 +54,29 @@ export function ModDetailsModal({ mod, onClose, targetGameVersion }: ModDetailsM
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    getModDetails(mod.modidstr, controller.signal)
-      .then(setDetails)
-      .catch((err) => {
-        if (err.name !== 'AbortError') {
-          console.error(err);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
+    let isMounted = true;
+
+    const fetchDetails = async () => {
+      try {
+        const data = await getModDetails(mod.modidstr, controller.signal);
+        if (isMounted) {
+          setDetails(data);
           setLoading(false);
         }
-      });
+      } catch (err) {
+        if (err instanceof Error && err.name !== 'AbortError' && isMounted) {
+          console.error(err);
+          setLoading(false);
+        }
+      }
+    };
 
-    return () => controller.abort();
+    fetchDetails();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
   }, [mod.modidstr]);
 
   const handleAddMod = (release?: ModRelease) => {

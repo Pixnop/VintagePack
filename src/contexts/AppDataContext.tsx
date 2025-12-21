@@ -44,6 +44,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAppData() {
   const context = useContext(AppDataContext);
   if (context === undefined) {

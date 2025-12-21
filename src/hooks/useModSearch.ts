@@ -105,17 +105,27 @@ export function useModSearch(options: UseModSearchOptions = {}) {
     };
   }, [loadMods, debounceMs]);
 
-  // Reset page on filter change
-  useEffect(() => {
+  // Filter setters - reset page to 1 when filters change
+  const setSearchText = (searchText: string) => {
+    setFilters(prev => ({ ...prev, searchText }));
     setState(prev => ({ ...prev, currentPage: 1 }));
-  }, [filters.searchText, filters.sortBy, filters.side, filters.gameVersion, filters.selectedTags]);
-
-  // Filter setters
-  const setSearchText = (searchText: string) => setFilters(prev => ({ ...prev, searchText }));
-  const setSortBy = (sortBy: SortBy) => setFilters(prev => ({ ...prev, sortBy }));
-  const setSide = (side: ModSide | '') => setFilters(prev => ({ ...prev, side }));
-  const setGameVersion = (gameVersion: string) => setFilters(prev => ({ ...prev, gameVersion }));
-  const setSelectedTags = (selectedTags: number[]) => setFilters(prev => ({ ...prev, selectedTags }));
+  };
+  const setSortBy = (sortBy: SortBy) => {
+    setFilters(prev => ({ ...prev, sortBy }));
+    setState(prev => ({ ...prev, currentPage: 1 }));
+  };
+  const setSide = (side: ModSide | '') => {
+    setFilters(prev => ({ ...prev, side }));
+    setState(prev => ({ ...prev, currentPage: 1 }));
+  };
+  const setGameVersion = (gameVersion: string) => {
+    setFilters(prev => ({ ...prev, gameVersion }));
+    setState(prev => ({ ...prev, currentPage: 1 }));
+  };
+  const setSelectedTags = (selectedTags: number[]) => {
+    setFilters(prev => ({ ...prev, selectedTags }));
+    setState(prev => ({ ...prev, currentPage: 1 }));
+  };
   const setCurrentPage = (currentPage: number) => setState(prev => ({ ...prev, currentPage }));
 
   const refresh = useCallback(() => {
