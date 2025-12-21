@@ -1,0 +1,116 @@
+import { useState, useCallback, useEffect } from 'react';
+import { searchMods } from '../services/api';
+import type { ModAsset, SortBy, ModSide } from '../types/mod';
+
+const PAGE_SIZE = 24;
+
+interface UseModSearchOptions {
+  debounceMs?: number;
+}
+
+interface ModSearchState {
+  mods: ModAsset[];
+  loading: boolean;
+  error: string | null;
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+}
+
+interface ModFilters {
+  searchText: string;
+  sortBy: SortBy;
+  side: ModSide | '';
+  gameVersion: string;
+  selectedTags: number[];
+}
+
+export function useModSearch(options: UseModSearchOptions = {}) {
+  const { debounceMs = 300 } = options;
+
+  // Search state
+  const [state, setState] = useState<ModSearchState>({
+    mods: [],
+    loading: true,
+    error: null,
+    totalCount: 0,
+    currentPage: 1,
+    totalPages: 0
+  });
+
+  // Filter state
+  const [filters, setFilters] = useState<ModFilters>({
+    searchText: '',
+    sortBy: 'downloads',
+    side: '',
+    gameVersion: '',
+    selectedTags: []
+  });
+
+  const loadMods = useCallback(async () => {
+    setState(prev => ({ ...prev, loading: true, error: null }));
+
+    try {
+      const result = await searchMods({
+        text: filters.searchText || undefined,
+        sortby: filters.sortBy,
+        side: filters.side || undefined,
+        gameversion: filters.gameVersion || undefined,
+        tagids: filters.selectedTags.length > 0 ? filters.selectedTags : undefined,
+        page: state.currentPage,
+        pagesize: PAGE_SIZE
+      });
+
+      setState(prev => ({
+        ...prev,
+        mods: result.mods,
+        totalCount: result.totalcount,
+        totalPages: Math.ceil(result.totalcount / PAGE_SIZE),
+        loading: false
+      }));
+    } catch (err) {
+      setState(prev => ({
+        ...prev,
+        error: 'Erreur de chargement des mods. Vérifiez votre connexion.',
+        loading: false
+      }));
+      console.error(err);
+    }
+  }, [filters, state.currentPage]);
+
+  // Debounced search
+  useEffect(() => {
+    const timeout = setTimeout(loadMods, debounceMs);
+    return () => clearTimeout(timeout);
+  }, [loadMods, debounceMs]);
+
+  // Reset page on filter change
+  useEffect(() => {
+    setState(prev => ({ ...prev, currentPage: 1 }));
+  }, [filters.searchText, filters.sortBy, filters.side, filters.gameVersion, filters.selectedTags]);
+
+  // Filter setters
+  const setSearchText = (searchText: string) => setFilters(prev => ({ ...prev, searchText }));
+  const setSortBy = (sortBy: SortBy) => setFilters(prev => ({ ...prev, sortBy }));
+  const setSide = (side: ModSide | '') => setFilters(prev => ({ ...prev, side }));
+  const setGameVersion = (gameVersion: string) => setFilters(prev => ({ ...prev, gameVersion }));
+  const setSelectedTags = (selectedTags: number[]) => setFilters(prev => ({ ...prev, selectedTags }));
+  const setCurrentPage = (currentPage: number) => setState(prev => ({ ...prev, currentPage }));
+
+  return {
+    // State
+    ...state,
+    filters,
+
+    // Setters
+    setSearchText,
+    setSortBy,
+    setSide,
+    setGameVersion,
+    setSelectedTags,
+    setCurrentPage,
+
+    // Actions
+    refresh: loadMods
+  };
+}

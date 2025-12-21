@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/vsapi/:path*",
+      "destination": "https://mods.vintagestory.at/api/:path*"
+    }
+  ]
+}
