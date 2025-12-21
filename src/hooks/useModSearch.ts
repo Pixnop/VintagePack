@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { searchMods } from '../services/api';
 import type { ModAsset, SortBy, ModSide } from '../types/mod';
 
@@ -27,6 +27,7 @@ interface ModFilters {
 
 export function useModSearch(options: UseModSearchOptions = {}) {
   const { debounceMs = 300 } = options;
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Search state
   const [state, setState] = useState<ModSearchState>({
@@ -47,7 +48,7 @@ export function useModSearch(options: UseModSearchOptions = {}) {
     selectedTags: []
   });
 
-  const loadMods = useCallback(async () => {
+  const loadMods = useCallback(async (signal?: AbortSignal) => {
     setState(prev => ({ ...prev, loading: true, error: null }));
 
     try {
@@ -59,7 +60,7 @@ export function useModSearch(options: UseModSearchOptions = {}) {
         tagids: filters.selectedTags.length > 0 ? filters.selectedTags : undefined,
         page: state.currentPage,
         pagesize: PAGE_SIZE
-      });
+      }, signal);
 
       setState(prev => ({
         ...prev,
@@ -69,19 +70,39 @@ export function useModSearch(options: UseModSearchOptions = {}) {
         loading: false
       }));
     } catch (err) {
+      // Ignore aborted requests
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Erreur inconnue';
       setState(prev => ({
         ...prev,
-        error: 'Erreur de chargement des mods. Vérifiez votre connexion.',
+        error: `Erreur de chargement: ${message}`,
         loading: false
       }));
       console.error(err);
     }
   }, [filters, state.currentPage]);
 
-  // Debounced search
+  // Debounced search with abort controller
   useEffect(() => {
-    const timeout = setTimeout(loadMods, debounceMs);
-    return () => clearTimeout(timeout);
+    // Abort previous request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    // Create new abort controller
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const timeout = setTimeout(() => {
+      loadMods(controller.signal);
+    }, debounceMs);
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [loadMods, debounceMs]);
 
   // Reset page on filter change
@@ -97,6 +118,16 @@ export function useModSearch(options: UseModSearchOptions = {}) {
   const setSelectedTags = (selectedTags: number[]) => setFilters(prev => ({ ...prev, selectedTags }));
   const setCurrentPage = (currentPage: number) => setState(prev => ({ ...prev, currentPage }));
 
+  const refresh = useCallback(() => {
+    // Abort previous request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    loadMods(controller.signal);
+  }, [loadMods]);
+
   return {
     // State
     ...state,
@@ -111,6 +142,6 @@ export function useModSearch(options: UseModSearchOptions = {}) {
     setCurrentPage,
 
     // Actions
-    refresh: loadMods
+    refresh
   };
 }

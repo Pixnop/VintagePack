@@ -44,12 +44,14 @@ export const ModCard = memo(function ModCard({ mod, onSelect }: ModCardProps) {
           <img
             src={getLogoUrl(mod.logofile)}
             alt={mod.name}
+            width={256}
+            height={128}
             className="w-full h-full object-cover"
             loading="lazy"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-gray-400">
-            <span className="text-4xl">📦</span>
+            <span className="text-4xl" role="img" aria-label="Package">📦</span>
           </div>
         )}
         <button

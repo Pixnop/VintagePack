@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { X, Download, Upload, FileJson, Trash2, Package, ExternalLink, Loader2, Archive } from 'lucide-react';
 import { useModpackStore } from '../store/modpackStore';
 import { getLogoUrl } from '../services/api';
 import { useAppData } from '../contexts/AppDataContext';
 import { useToast } from '../contexts/ToastContext';
 import { useModpackDownload } from '../hooks/useModpackDownload';
+import { ConfirmModal } from './ConfirmModal';
+
+type ConfirmAction = 'openLinks' | 'clearMods' | null;
 
 export function ModpackSidebar() {
   const {
@@ -17,6 +21,7 @@ export function ModpackSidebar() {
   const { gameVersions } = useAppData();
   const { showToast } = useToast();
   const { downloading, progress, downloadZip, downloadScript, openAllLinks, exportJson, importJson } = useModpackDownload();
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
   // Filtrer les mods par cote (client/serveur)
   const clientMods = mods.filter(m => m.side === 'client' || m.side === 'both');
@@ -58,14 +63,22 @@ export function ModpackSidebar() {
 
   const handleOpenAllLinks = () => {
     if (mods.length === 0) return;
-    if (!confirm(`Ouvrir ${mods.length} liens de telechargement dans de nouveaux onglets ?`)) return;
-    openAllLinks(mods);
+    setConfirmAction('openLinks');
   };
 
   const handleClearMods = () => {
-    if (!confirm('Vider le modpack ? Cette action est irreversible.')) return;
-    clearMods();
-    showToast('Modpack vide', 'info');
+    if (mods.length === 0) return;
+    setConfirmAction('clearMods');
+  };
+
+  const handleConfirm = () => {
+    if (confirmAction === 'openLinks') {
+      openAllLinks(mods);
+    } else if (confirmAction === 'clearMods') {
+      clearMods();
+      showToast('Modpack vide', 'info');
+    }
+    setConfirmAction(null);
   };
 
   return (
@@ -281,6 +294,19 @@ export function ModpackSidebar() {
           </div>
         )}
       </div>
+
+      {/* Confirm Modal */}
+      <ConfirmModal
+        isOpen={confirmAction !== null}
+        title={confirmAction === 'clearMods' ? 'Vider le modpack' : 'Ouvrir les liens'}
+        message={confirmAction === 'clearMods'
+          ? 'Cette action est irreversible. Tous les mods seront retires du modpack.'
+          : `Ouvrir ${mods.length} liens de telechargement dans de nouveaux onglets ?`}
+        confirmText={confirmAction === 'clearMods' ? 'Vider' : 'Ouvrir'}
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirmAction(null)}
+        variant={confirmAction === 'clearMods' ? 'danger' : 'warning'}
+      />
     </div>
   );
 }

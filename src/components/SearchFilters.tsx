@@ -153,12 +153,12 @@ export function SearchFilters({
                 onClick={() => toggleTag(tag.tagid)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
                   isSelected
-                    ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-gray-800'
-                    : 'opacity-70 hover:opacity-100'
+                    ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-gray-800 shadow-sm'
+                    : 'hover:shadow-sm'
                 }`}
                 style={{
-                  backgroundColor: isSelected ? tag.color : tag.color + '20',
-                  color: isSelected ? 'white' : tag.color,
+                  backgroundColor: isSelected ? tag.color : tag.color + '30',
+                  color: isSelected ? 'white' : 'rgb(55, 65, 81)',
                   ['--tw-ring-color' as string]: tag.color
                 }}
               >
@@ -180,13 +180,14 @@ export function SearchFilters({
               return (
                 <span
                   key={tagId}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs"
-                  style={{ backgroundColor: tag.color + '20', color: tag.color }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium"
+                  style={{ backgroundColor: tag.color, color: 'white' }}
                 >
                   {tag.name}
                   <button
                     onClick={() => toggleTag(tagId)}
                     className="hover:opacity-70"
+                    aria-label={`Retirer filtre ${tag.name}`}
                   >
                     <X size={12} />
                   </button>

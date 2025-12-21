@@ -6,11 +6,41 @@ import type { ModDetails, ModListResponse, SortBy, SortOrder } from '../types/mo
 const API_BASE = '/vsapi';
 const DOWNLOAD_BASE = '/api/download';
 
-async function fetchApi<T>(url: string): Promise<T> {
-  const response = await fetch(url);
+class ApiError extends Error {
+  statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = statusCode;
+  }
+}
+
+function getErrorMessage(status: number): string {
+  switch (status) {
+    case 400:
+      return 'Requete invalide';
+    case 401:
+    case 403:
+      return 'Acces refuse';
+    case 404:
+      return 'Ressource introuvable';
+    case 429:
+      return 'Trop de requetes, veuillez patienter';
+    case 500:
+    case 502:
+    case 503:
+      return 'Serveur temporairement indisponible';
+    default:
+      return 'Erreur de connexion';
+  }
+}
+
+async function fetchApi<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal });
 
   if (!response.ok) {
-    throw new Error('API Error: ' + response.status);
+    throw new ApiError(response.status, getErrorMessage(response.status));
   }
 
   return response.json();
@@ -88,7 +118,7 @@ interface ApiV1Release {
   created: string;
 }
 
-export async function searchMods(params: SearchParams = {}): Promise<ModListResponse> {
+export async function searchMods(params: SearchParams = {}, signal?: AbortSignal): Promise<ModListResponse> {
   const searchParams = new URLSearchParams();
 
   if (params.text) searchParams.set('text', params.text);
@@ -99,7 +129,7 @@ export async function searchMods(params: SearchParams = {}): Promise<ModListResp
   if (params.sortdirection) searchParams.set('orderdirection', params.sortdirection);
 
   const url = API_BASE + '/mods?' + searchParams.toString();
-  const response = await fetchApi<ApiV1ModsResponse>(url);
+  const response = await fetchApi<ApiV1ModsResponse>(url, signal);
 
   // Filtrage cote client par "side" car l'API v1 ne le supporte pas correctement
   let filteredMods = response.mods;
@@ -152,9 +182,9 @@ export async function searchMods(params: SearchParams = {}): Promise<ModListResp
   };
 }
 
-export async function getModDetails(modidstrParam: string): Promise<ModDetails> {
+export async function getModDetails(modidstrParam: string, signal?: AbortSignal): Promise<ModDetails> {
   const url = API_BASE + '/mod/' + modidstrParam;
-  const response = await fetchApi<ApiV1ModDetailsResponse>(url);
+  const response = await fetchApi<ApiV1ModDetailsResponse>(url, signal);
   const mod = response.mod;
   const releases = mod.releases || [];
 

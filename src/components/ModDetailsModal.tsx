@@ -53,11 +53,22 @@ export function ModDetailsModal({ mod, onClose, targetGameVersion }: ModDetailsM
   const currentModInPack = mods.find(m => m.modidstr === mod.modidstr);
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    getModDetails(mod.modidstr)
+    getModDetails(mod.modidstr, controller.signal)
       .then(setDetails)
-      .catch(console.error)
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          console.error(err);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
   }, [mod.modidstr]);
 
   const handleAddMod = (release?: ModRelease) => {
@@ -95,15 +106,18 @@ export function ModDetailsModal({ mod, onClose, targetGameVersion }: ModDetailsM
             <img
               src={getLogoUrl(mod.logofile)}
               alt={mod.name}
+              width={512}
+              height={192}
               className="w-full h-full object-cover"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-gray-400">
-              <span className="text-6xl">📦</span>
+              <span className="text-6xl" role="img" aria-label="Package">📦</span>
             </div>
           )}
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="absolute top-4 right-4 p-2 bg-black/50 rounded-full text-white hover:bg-black/70"
           >
             <X size={20} />
@@ -257,8 +271,8 @@ export function ModDetailsModal({ mod, onClose, targetGameVersion }: ModDetailsM
                               {release.tags.map((tag, index) => (
                                 <span
                                   key={`${tag.tagid}-${index}`}
-                                  className="text-xs px-1.5 py-0.5 rounded"
-                                  style={{ backgroundColor: tag.color + '20', color: tag.color }}
+                                  className="text-xs px-1.5 py-0.5 rounded font-medium"
+                                  style={{ backgroundColor: tag.color + '30', color: 'rgb(55, 65, 81)' }}
                                 >
                                   {tag.name}
                                 </span>
