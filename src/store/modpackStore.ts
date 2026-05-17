@@ -1,86 +1,74 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { ModpackMod, Modpack } from '../types/mod';
+import type { PackEntry } from '@/lib/modpack';
 
 interface ModpackState {
-  // Modpack actuel
   name: string;
   description: string;
-  gameVersion: string;
-  mods: ModpackMod[];
+  gameVersion: string | null;
+  entries: PackEntry[];
 
-  // Actions
   setName: (name: string) => void;
-  setDescription: (description: string) => void;
-  setGameVersion: (version: string) => void;
+  setDescription: (d: string) => void;
+  setGameVersion: (v: string | null) => void;
 
-  addMod: (mod: ModpackMod) => void;
-  removeMod: (modidstr: string) => void;
-  updateModVersion: (modidstr: string, version: string, fileid: number, filename: string) => void;
-  clearMods: () => void;
-
-  hasMod: (modidstr: string) => boolean;
-
-  // Import/Export
-  exportModpack: () => Modpack;
-  importModpack: (modpack: Modpack) => void;
+  has: (modidstr: string) => boolean;
+  remove: (modidstr: string) => void;
+  setEntryRelease: (modidstr: string, release: { fileid: number; filename: string; modversion: string }) => void;
+  pin: (modidstr: string, pinned: boolean) => void;
+  clear: () => void;
+  loadEntries: (entries: PackEntry[]) => void;
+  load: (state: Partial<Pick<ModpackState, 'name' | 'description' | 'gameVersion' | 'entries'>>) => void;
 }
 
-export const useModpackStore = create<ModpackState>()(
+export const useModpack = create<ModpackState>()(
   persist(
     (set, get) => ({
-      name: 'Mon Modpack',
+      name: 'Mon modpack',
       description: '',
-      gameVersion: '',
-      mods: [],
+      gameVersion: null,
+      entries: [],
 
       setName: (name) => set({ name }),
       setDescription: (description) => set({ description }),
       setGameVersion: (gameVersion) => set({ gameVersion }),
 
-      addMod: (mod) => set((state) => {
-        if (state.mods.some(m => m.modidstr === mod.modidstr)) {
-          return state;
-        }
-        return { mods: [...state.mods, mod] };
-      }),
+      has: (modidstr) => get().entries.some(e => e.modidstr.toLowerCase() === modidstr.toLowerCase()),
 
-      removeMod: (modidstr) => set((state) => ({
-        mods: state.mods.filter(m => m.modidstr !== modidstr)
-      })),
-
-      updateModVersion: (modidstr, version, fileid, filename) => set((state) => ({
-        mods: state.mods.map(m =>
-          m.modidstr === modidstr
-            ? { ...m, version, fileid, filename }
-            : m
-        )
-      })),
-
-      clearMods: () => set({ mods: [] }),
-
-      hasMod: (modidstr) => get().mods.some(m => m.modidstr === modidstr),
-
-      exportModpack: () => {
-        const state = get();
-        return {
-          name: state.name,
-          description: state.description,
-          gameVersion: state.gameVersion,
-          created: new Date().toISOString(),
-          mods: state.mods
-        };
+      remove: (modidstr) => {
+        const id = modidstr.toLowerCase();
+        set({ entries: get().entries.filter(e => e.modidstr.toLowerCase() !== id) });
       },
 
-      importModpack: (modpack) => set({
-        name: modpack.name,
-        description: modpack.description,
-        gameVersion: modpack.gameVersion,
-        mods: modpack.mods
-      })
+      setEntryRelease: (modidstr, release) => {
+        const id = modidstr.toLowerCase();
+        set({
+          entries: get().entries.map(e =>
+            e.modidstr.toLowerCase() === id ? { ...e, ...release } : e,
+          ),
+        });
+      },
+
+      pin: (modidstr, pinned) => {
+        const id = modidstr.toLowerCase();
+        set({
+          entries: get().entries.map(e =>
+            e.modidstr.toLowerCase() === id ? { ...e, pinned } : e,
+          ),
+        });
+      },
+
+      clear: () => set({ entries: [], name: 'Mon modpack', description: '', gameVersion: null }),
+
+      loadEntries: (entries) => set({ entries }),
+
+      load: (state) => set(s => ({
+        name: state.name ?? s.name,
+        description: state.description ?? s.description,
+        gameVersion: state.gameVersion ?? s.gameVersion,
+        entries: state.entries ?? s.entries,
+      })),
     }),
-    {
-      name: 'vintagepack-storage'
-    }
-  )
+    { name: 'vintagepack:modpack' },
+  ),
 );

@@ -1,318 +1,268 @@
-import { useEffect, useState, useMemo } from 'react';
-import { X, Download, ExternalLink, Plus, Check, Loader2 } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import DOMPurify from 'dompurify';
-import type { ModAsset, ModDetails, ModRelease } from '../types/mod';
-import { getModDetails, getLogoUrl } from '../services/api';
-import { useModpack } from '../hooks/useModpack';
+import {
+  X, ExternalLink, Download, Heart, TrendingUp, Calendar, User, Tag,
+  GitBranch, AlertTriangle, Plus, Check, Loader2,
+} from 'lucide-react';
+import { useUi } from '@/store/uiStore';
+import { useModpack } from '@/store/modpackStore';
+import { useData } from './DataContext';
+import { useModDetails, useModinfo } from '@/lib/queries';
+import { downloadUrlForFileId, formatCount, formatRelative, getLogoUrl, modPageUrl } from '@/lib/format';
+import type { Mod, ModRelease } from '@/types/mod';
+import type { ModDetails } from '@/lib/tauri';
+import { cn } from '@/lib/cn';
+import { usePackActions } from '@/lib/packActions';
 
-interface ModDetailsModalProps {
-  mod: ModAsset;
-  onClose: () => void;
-  targetGameVersion?: string;
-}
-
-// Vérifie si une version est compatible avec la version cible du jeu
-function isCompatibleWithVersion(release: ModRelease, targetVersion: string): boolean {
-  if (!targetVersion) return true;
-
-  // Les tags contiennent les versions du jeu compatibles (ex: "v1.20.0", "v1.19.x")
-  return release.tags.some(tag => {
-    const tagName = tag.name.toLowerCase().replace('v', '');
-    const target = targetVersion.toLowerCase().replace('v', '');
-
-    // Correspondance exacte
-    if (tagName === target) return true;
-
-    // Correspondance avec wildcard (ex: 1.20.x correspond à 1.20.0, 1.20.1, etc.)
-    if (tagName.endsWith('.x')) {
-      const prefix = tagName.slice(0, -2);
-      return target.startsWith(prefix);
-    }
-
-    // Le mod supporte une version >= (vérification simplifiée)
-    return false;
-  });
-}
-
-export function ModDetailsModal({ mod, onClose, targetGameVersion }: ModDetailsModalProps) {
-  const [details, setDetails] = useState<ModDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [showOnlyCompatible, setShowOnlyCompatible] = useState(!!targetGameVersion);
-  const { hasMod, addMod, removeMod, updateModVersion, mods } = useModpack();
-
-  // Sanitize HTML content to prevent XSS
-  const sanitizedDescription = useMemo(() => {
-    const rawHtml = details?.text || mod.text || 'Pas de description disponible';
-    return DOMPurify.sanitize(rawHtml, {
-      ALLOWED_TAGS: ['p', 'br', 'b', 'i', 'strong', 'em', 'a', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'code', 'pre', 'blockquote', 'img'],
-      ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class']
-    });
-  }, [details?.text, mod.text]);
-
-  const isInModpack = hasMod(mod.modidstr);
-  const currentModInPack = mods.find(m => m.modidstr === mod.modidstr);
+export function ModDetailsModal() {
+  const { mods } = useData();
+  const selected = useUi(s => s.selectedModidstr);
+  const select = useUi(s => s.selectMod);
+  const baseMod = useMemo(
+    () => selected ? mods.find(m => m.modidstr.toLowerCase() === selected.toLowerCase()) ?? null : null,
+    [mods, selected],
+  );
+  const details = useModDetails(selected);
 
   useEffect(() => {
-    const controller = new AbortController();
-    let isMounted = true;
-
-    const fetchDetails = async () => {
-      try {
-        const data = await getModDetails(mod.modidstr, controller.signal);
-        if (isMounted) {
-          setDetails(data);
-          setLoading(false);
-        }
-      } catch (err) {
-        if (err instanceof Error && err.name !== 'AbortError' && isMounted) {
-          console.error(err);
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchDetails();
-
-    return () => {
-      isMounted = false;
-      controller.abort();
-    };
-  }, [mod.modidstr]);
-
-  const handleAddMod = (release?: ModRelease) => {
-    const r = release || details?.releases[0];
-    if (!r) return;
-
-    if (isInModpack) {
-      updateModVersion(mod.modidstr, r.modversion, r.fileid, r.filename);
-    } else {
-      addMod({
-        modidstr: mod.modidstr,
-        name: mod.name,
-        version: r.modversion,
-        fileid: r.fileid,
-        filename: r.filename,
-        side: mod.side,
-        logofile: mod.logofile
-      });
-    }
-  };
-
-  const handleRemove = () => {
-    removeMod(mod.modidstr);
-  };
+    if (!baseMod) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') select(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [baseMod, select]);
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div
-        className="bg-white dark:bg-gray-800 rounded-xl max-w-5xl w-full max-h-[90vh] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="relative h-48 bg-gray-200 dark:bg-gray-700">
-          {mod.logofile ? (
-            <img
-              src={getLogoUrl(mod.logofile)}
-              alt={mod.name}
-              width={512}
-              height={192}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-400">
-              <span className="text-6xl" role="img" aria-label="Package">📦</span>
-            </div>
-          )}
-          <button
-            onClick={onClose}
-            aria-label="Fermer"
-            className="absolute top-4 right-4 p-2 bg-black/50 rounded-full text-white hover:bg-black/70"
+    <AnimatePresence>
+      {baseMod && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => select(null)}
+        >
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0, y: 20 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.95, opacity: 0, y: 20 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+            className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            <X size={20} />
-          </button>
+            <Body baseMod={baseMod} details={details.data ?? null} loadingDetails={details.isLoading} mods={mods} onClose={() => select(null)} />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+interface BodyProps {
+  baseMod: Mod;
+  details: ModDetails | null;
+  loadingDetails: boolean;
+  mods: Mod[];
+  onClose: () => void;
+}
+
+function Body({ baseMod, details, loadingDetails, mods, onClose }: BodyProps) {
+  const inPack = useModpack(s => s.has(baseMod.modidstr));
+  const setEntryRelease = useModpack(s => s.setEntryRelease);
+  const select = useUi(s => s.selectMod);
+  const { toggle, isPending } = usePackActions(mods);
+
+  const effective: Mod = details ?? baseMod;
+  const logo = getLogoUrl(effective.logo);
+
+  const latest = details?.latest ?? null;
+  const modinfo = useModinfo(latest?.fileid ?? null, latest?.releaseid ?? null);
+
+  const html = useMemo(() => {
+    const text = details?.text;
+    if (!text) return null;
+    return DOMPurify.sanitize(text, { ADD_ATTR: ['target', 'rel'] });
+  }, [details]);
+
+  const pending = isPending(baseMod.modidstr);
+
+  return (
+    <>
+      <header className="flex items-start gap-4 p-5 border-b border-slate-800">
+        {logo && (
+          <img
+            src={logo}
+            alt=""
+            className="size-16 rounded-lg object-cover bg-slate-950"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-bold text-slate-100 leading-tight">{effective.name}</h2>
+          <p className="text-sm text-slate-400 mt-1 inline-flex items-center gap-1">
+            <User className="size-3.5" /> {effective.author}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {effective.tags.map(tag => (
+              <span key={tag} className="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-800/80 text-slate-400 inline-flex items-center gap-1">
+                <Tag className="size-3" /> {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+        <button onClick={onClose} className="size-8 grid place-items-center rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800" aria-label="Fermer">
+          <X className="size-4" />
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-800">
+          <Stat icon={Download} label="Telechargements" value={formatCount(effective.downloads)} />
+          <Stat icon={Heart} label="Abonnes" value={formatCount(effective.follows)} />
+          <Stat icon={TrendingUp} label="Tendance" value={formatCount(effective.trendingpoints)} />
+          <Stat icon={Calendar} label="Dernier release" value={formatRelative(effective.lastreleased)} />
         </div>
 
-        {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-12rem)]">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{mod.name}</h2>
-              <p className="text-gray-500 dark:text-gray-400">par {mod.author}</p>
-            </div>
+        <section className="p-5 border-b border-slate-800">
+          <h3 className="text-sm font-semibold text-slate-100 mb-2 inline-flex items-center gap-1.5">
+            <GitBranch className="size-4" /> Dependances
+          </h3>
+          {!latest ? (
+            <p className="text-xs text-slate-500">{loadingDetails ? 'Chargement...' : 'Aucun release disponible'}</p>
+          ) : modinfo.isLoading ? (
+            <p className="text-xs text-slate-500 inline-flex items-center gap-1.5">
+              <Loader2 className="size-3.5 animate-spin" /> Extraction de modinfo.json...
+            </p>
+          ) : modinfo.isError ? (
+            <p className="text-xs text-rose-400 inline-flex items-center gap-1.5">
+              <AlertTriangle className="size-3.5" /> Extraction echouee
+            </p>
+          ) : modinfo.data && Object.keys(modinfo.data.deps).length === 0 ? (
+            <p className="text-xs text-slate-500">Aucune dependance declaree.</p>
+          ) : modinfo.data ? (
+            <ul className="space-y-1.5">
+              {Object.entries(modinfo.data.deps).map(([depId, version]) => {
+                const target = mods.find(m => m.modidstr.toLowerCase() === depId.toLowerCase());
+                return (
+                  <li key={depId} className="flex items-center gap-2 text-xs">
+                    {target ? (
+                      <button onClick={() => select(target.modidstr)} className="text-brand-300 hover:text-brand-200 font-medium">
+                        {target.name}
+                      </button>
+                    ) : (
+                      <span className="text-amber-300 inline-flex items-center gap-1"><AlertTriangle className="size-3" /> {depId}</span>
+                    )}
+                    <span className="text-slate-500 ml-auto">{version}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </section>
 
-            <div className="flex gap-2">
-              {isInModpack ? (
-                <button
-                  onClick={handleRemove}
-                  className="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
-                >
-                  <X size={18} />
-                  Retirer
-                </button>
-              ) : (
-                <button
-                  onClick={() => handleAddMod()}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600"
-                >
-                  <Plus size={18} />
-                  Ajouter
-                </button>
-              )}
-            </div>
-          </div>
+        <section className="p-5 border-b border-slate-800">
+          <h3 className="text-sm font-semibold text-slate-100 mb-2">Description</h3>
+          {loadingDetails && <p className="text-xs text-slate-500">Chargement...</p>}
+          {html ? (
+            <div className="prose-mod text-sm text-slate-300" dangerouslySetInnerHTML={{ __html: html }} />
+          ) : !loadingDetails && (
+            <p className="text-sm text-slate-300">{effective.summary}</p>
+          )}
+        </section>
 
-          {/* Stats */}
-          <div className="flex gap-6 mt-4 text-sm text-gray-600 dark:text-gray-300">
-            <span className="flex items-center gap-1">
-              <Download size={16} />
-              {mod.downloads.toLocaleString()} téléchargements
-            </span>
-            <span className={`px-2 py-0.5 rounded ${
-              mod.side === 'both' ? 'bg-blue-100 text-blue-700' :
-              mod.side === 'client' ? 'bg-purple-100 text-purple-700' :
-              'bg-orange-100 text-orange-700'
-            }`}>
-              {mod.side}
-            </span>
-          </div>
-
-          {/* Links */}
-          <div className="flex gap-4 mt-4">
-            {mod.homepageurl && (
-              <a
-                href={mod.homepageurl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-blue-500 hover:underline text-sm"
-              >
-                <ExternalLink size={14} />
-                Site web
-              </a>
-            )}
-            {mod.sourcecodeurl && (
-              <a
-                href={mod.sourcecodeurl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-blue-500 hover:underline text-sm"
-              >
-                <ExternalLink size={14} />
-                Code source
-              </a>
-            )}
-          </div>
-
-          {/* Description and Versions - 2 columns */}
-          <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Description */}
-            <div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Description</h3>
-              {loading ? (
-                <div className="flex items-center gap-2 text-gray-500">
-                  <Loader2 className="animate-spin" size={16} />
-                  Chargement...
-                </div>
-              ) : (
-                <div
-                  className="text-gray-600 dark:text-gray-300 prose dark:prose-invert max-w-none text-sm overflow-y-auto max-h-96"
-                  dangerouslySetInnerHTML={{ __html: sanitizedDescription }}
+        {details && details.releases.length > 0 && (
+          <section className="p-5">
+            <h3 className="text-sm font-semibold text-slate-100 mb-2">
+              Releases ({details.releases.length})
+            </h3>
+            <ul className="space-y-1.5">
+              {details.releases.slice(0, 12).map(r => (
+                <ReleaseRow
+                  key={r.releaseid}
+                  release={r}
+                  selected={inPack && useModpack.getState().entries.find(e => e.modidstr.toLowerCase() === baseMod.modidstr.toLowerCase())?.fileid === r.fileid}
+                  onUse={() => setEntryRelease(baseMod.modidstr, { fileid: r.fileid, filename: r.filename, modversion: r.modversion })}
+                  showUseButton={inPack}
                 />
-              )}
-            </div>
-
-            {/* Versions */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-semibold text-gray-900 dark:text-white">Versions</h3>
-                {targetGameVersion && (
-                  <label className="flex items-center gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={showOnlyCompatible}
-                      onChange={(e) => setShowOnlyCompatible(e.target.checked)}
-                      className="rounded"
-                    />
-                    <span className="text-gray-600 dark:text-gray-400">
-                      Compatible {targetGameVersion}
-                    </span>
-                  </label>
-                )}
-              </div>
-              {loading ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="animate-spin" size={24} />
-                </div>
-              ) : details?.releases ? (
-                <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {details.releases
-                    .filter(release => !showOnlyCompatible || !targetGameVersion || isCompatibleWithVersion(release, targetGameVersion))
-                    .map((release) => {
-                      const isSelected = currentModInPack?.fileid === release.fileid;
-                      const isCompatible = targetGameVersion ? isCompatibleWithVersion(release, targetGameVersion) : true;
-
-                      return (
-                        <div
-                          key={release.releaseid}
-                          className={`flex items-center justify-between p-3 rounded-lg border ${
-                            isSelected
-                              ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                              : !isCompatible && targetGameVersion
-                                ? 'border-gray-200 dark:border-gray-700 opacity-50'
-                                : 'border-gray-200 dark:border-gray-700'
-                          }`}
-                        >
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-gray-900 dark:text-white">
-                                v{release.modversion}
-                              </span>
-                              {isCompatible && targetGameVersion && (
-                                <span className="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400">
-                                  ✓ {targetGameVersion}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-xs text-gray-500 dark:text-gray-400 block truncate">
-                              {release.filename}
-                            </span>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {release.tags.map((tag, index) => (
-                                <span
-                                  key={`${tag.tagid}-${index}`}
-                                  className="text-xs px-1.5 py-0.5 rounded font-medium"
-                                  style={{ backgroundColor: tag.color + '30', color: 'rgb(55, 65, 81)' }}
-                                >
-                                  {tag.name}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => handleAddMod(release)}
-                            className={`p-2 rounded-lg transition-colors flex-shrink-0 ml-2 ${
-                              isSelected
-                                ? 'bg-green-500 text-white'
-                                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                            }`}
-                          >
-                            {isSelected ? <Check size={18} /> : <Plus size={18} />}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  {details.releases.filter(release => !showOnlyCompatible || !targetGameVersion || isCompatibleWithVersion(release, targetGameVersion)).length === 0 && (
-                    <p className="text-gray-500 text-sm py-4 text-center">
-                      Aucune version compatible avec {targetGameVersion}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-gray-500">Aucune version disponible</p>
-              )}
-            </div>
-          </div>
-        </div>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
+
+      <footer className="p-4 border-t border-slate-800 flex flex-wrap gap-2">
+        <button
+          onClick={() => toggle(baseMod)}
+          disabled={pending || (!latest && !inPack)}
+          className={cn(
+            'flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-lg font-medium',
+            inPack ? 'bg-brand-500/15 text-brand-200 border border-brand-500/40' : 'bg-brand-500 text-slate-950 hover:bg-brand-400',
+          )}
+        >
+          {pending ? <><Loader2 className="size-4 animate-spin" /> ...</>
+            : inPack ? <><Check className="size-4" /> Dans le pack</>
+            : <><Plus className="size-4" /> Ajouter au pack</>}
+        </button>
+        {latest && (
+          <a
+            href={downloadUrlForFileId(latest.fileid)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium text-sm"
+          >
+            <Download className="size-4" /> Telecharger
+          </a>
+        )}
+        <a
+          href={modPageUrl(baseMod.modidstr)}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium text-sm"
+        >
+          <ExternalLink className="size-4" /> Page mod
+        </a>
+      </footer>
+    </>
+  );
+}
+
+function Stat({ icon: Icon, label, value }: { icon: typeof Download; label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-[11px] uppercase tracking-wide text-slate-500 inline-flex items-center gap-1">
+        <Icon className="size-3" /> {label}
+      </span>
+      <span className="text-lg font-semibold text-slate-100">{value}</span>
     </div>
+  );
+}
+
+function ReleaseRow({ release, selected, onUse, showUseButton }: { release: ModRelease; selected?: boolean; onUse: () => void; showUseButton: boolean }) {
+  return (
+    <li className={cn(
+      'flex items-center gap-2 px-3 py-2 rounded-lg text-xs',
+      selected ? 'bg-brand-500/10 border border-brand-500/30' : 'bg-slate-800/40',
+    )}>
+      <span className="font-medium text-slate-100">{release.modversion}</span>
+      <span className="text-slate-500 truncate flex-1">{release.filename}</span>
+      <div className="hidden sm:flex flex-wrap gap-1">
+        {release.gameTags.map(t => (
+          <span key={t} className="text-[10px] px-1 py-0.5 rounded bg-slate-950/60 text-brand-300">{t}</span>
+        ))}
+      </div>
+      <span className="text-slate-500 shrink-0">{formatRelative(release.created)}</span>
+      {showUseButton && !selected && (
+        <button onClick={onUse} className="text-brand-300 hover:text-brand-200 font-medium ml-2">utiliser</button>
+      )}
+      <a
+        href={downloadUrlForFileId(release.fileid)}
+        target="_blank"
+        rel="noreferrer"
+        className="size-6 grid place-items-center text-slate-400 hover:text-brand-300"
+        aria-label="Telecharger"
+      >
+        <Download className="size-3.5" />
+      </a>
+    </li>
   );
 }

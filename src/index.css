@@ -1,26 +1,238 @@
 @import "tailwindcss";
 
-:root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+/* Fonts - bundled locally for offline Tauri use */
+@import "@fontsource-variable/fraunces/index.css";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* ---- Typography ---- */
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* ---- Workshop palette (refined dark) ---- */
+  /* Base — slightly green-tinted dark, like an oil-lit workshop at night */
+  --color-canvas-950: #0a0d08;
+  --color-canvas-900: #0e1209;
+  --color-canvas-850: #11160c;
+  --color-canvas-800: #161b10;
+  --color-canvas-700: #1d2317;
+  --color-canvas-600: #262d1e;
+  --color-canvas-500: #313927;
+  --color-canvas-400: #4a533c;
+  --color-canvas-300: #6a7458;
+  --color-canvas-200: #9aa389;
+  --color-canvas-100: #c9cfba;
+  --color-canvas-50: #e8ebde;
+
+  /* Brand (lime moss) */
+  --color-brand-50: #f7fdeb;
+  --color-brand-100: #ecfbcb;
+  --color-brand-200: #d8f49d;
+  --color-brand-300: #bfeb6b;
+  --color-brand-400: #a3dc3e;
+  --color-brand-500: #84cc16;
+  --color-brand-600: #65a30d;
+  --color-brand-700: #4d7c0f;
+  --color-brand-800: #3f6212;
+  --color-brand-900: #355314;
+
+  /* Ember (forge/copper — warm accent for fire/install actions) */
+  --color-ember-50: #fff7ed;
+  --color-ember-300: #fdba74;
+  --color-ember-400: #fb923c;
+  --color-ember-500: #f97316;
+  --color-ember-600: #ea580c;
+  --color-ember-700: #c2410c;
+
+  /* Functional */
+  --color-danger-500: #dc2626;
+  --color-danger-600: #b91c1c;
+  --color-warn-500: #d97706;
+  --color-success-500: #65a30d;
+
+  /* Effects */
+  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.025) inset, 0 0 0 1px rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: 0 1px 0 0 rgba(132, 204, 22, 0.18) inset, 0 0 0 1px rgba(132, 204, 22, 0.25), 0 14px 30px -20px rgba(132, 204, 22, 0.45);
+  --shadow-deep: 0 30px 60px -30px rgba(0, 0, 0, 0.7);
 }
+
+/* ===== Base ===== */
+
+html, body, #root { height: 100%; }
 
 body {
-  margin: 0;
-  min-height: 100vh;
+  background: #0a0d08;
+  color: #e8ebde;
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-variant-ligatures: common-ligatures;
+  letter-spacing: -0.005em;
 }
 
-/* Toast animation */
-@keyframes slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(1rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Workshop atmosphere — subtle layered radial + grain */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 1200px 800px at 18% -10%, rgba(132, 204, 22, 0.06), transparent 50%),
+    radial-gradient(ellipse 1000px 700px at 92% 110%, rgba(249, 115, 22, 0.05), transparent 50%),
+    radial-gradient(ellipse 800px 500px at 50% 50%, rgba(132, 204, 22, 0.02), transparent 70%);
 }
 
-.animate-slide-up {
-  animation: slide-up 0.2s ease-out;
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.4;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.06 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
+
+#initial-loader { display: none; }
+
+::selection { background: rgba(132, 204, 22, 0.32); color: #f7fdeb; }
+
+/* ===== Custom scrollbar ===== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132, 204, 22, 0.28) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(132, 204, 22, 0.22);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(132, 204, 22, 0.5); background-clip: padding-box; }
+
+/* ===== Display headings ===== */
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}
+
+.font-mono { font-family: var(--font-mono); font-feature-settings: "ss01", "ss02"; }
+
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+/* ===== Animations ===== */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up { animation: fadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--color-canvas-800) 0%, var(--color-canvas-700) 50%, var(--color-canvas-800) 100%);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(132, 204, 22, 0.05), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(132, 204, 22, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(132, 204, 22, 0.18); }
+}
+.pulse-glow { animation: pulseGlow 2.4s ease-in-out infinite; }
+
+/* ===== Resizable panel handles ===== */
+[data-panel-resize-handle-id] {
+  position: relative;
+  flex-shrink: 0;
+  width: 1px;
+  background: rgba(132, 204, 22, 0.08);
+  cursor: col-resize;
+  outline: none;
+  transition: background 0.18s ease;
+}
+[data-panel-resize-handle-id]::before {
+  content: "";
+  position: absolute;
+  inset: 0 -3px;
+  background: transparent;
+  transition: background 0.18s ease;
+}
+[data-panel-resize-handle-id]:hover,
+[data-panel-resize-handle-id][data-resize-handle-state="hover"],
+[data-panel-resize-handle-id][data-resize-handle-state="drag"] {
+  background: rgba(132, 204, 22, 0.55);
+}
+[data-panel-resize-handle-id][data-resize-handle-state="drag"] { background: var(--color-brand-500); }
+[data-panel-resize-handle-id]:hover::before { background: rgba(132, 204, 22, 0.08); }
+
+/* ===== Mod description (HTML from API) ===== */
+.prose-mod p { margin: 0.6rem 0; line-height: 1.65; color: rgb(232 235 222 / 0.85); }
+.prose-mod a {
+  color: var(--color-brand-400);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(132, 204, 22, 0.4);
+  transition: color 0.15s;
+}
+.prose-mod a:hover { color: var(--color-brand-300); text-decoration-color: var(--color-brand-300); }
+.prose-mod ul, .prose-mod ol { margin: 0.5rem 0 0.5rem 1.5rem; }
+.prose-mod ul { list-style: disc; }
+.prose-mod ol { list-style: decimal; }
+.prose-mod h1, .prose-mod h2, .prose-mod h3 { font-family: var(--font-display); margin-top: 1.4rem; margin-bottom: 0.5rem; }
+.prose-mod h1 { font-size: 1.5rem; }
+.prose-mod h2 { font-size: 1.25rem; }
+.prose-mod h3 { font-size: 1.1rem; }
+.prose-mod code {
+  font-family: var(--font-mono);
+  background: rgba(10, 13, 8, 0.7);
+  padding: 0.12rem 0.42rem;
+  border-radius: 4px;
+  border: 1px solid rgba(132, 204, 22, 0.12);
+  font-size: 0.88em;
+  color: var(--color-brand-200);
+}
+.prose-mod pre {
+  background: rgba(10, 13, 8, 0.7);
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid rgba(132, 204, 22, 0.1);
+}
+.prose-mod img { max-width: 100%; border-radius: 8px; border: 1px solid var(--color-canvas-700); }
+.prose-mod blockquote {
+  border-left: 2px solid var(--color-brand-600);
+  padding-left: 1rem;
+  margin: 0.75rem 0;
+  opacity: 0.85;
+  font-style: italic;
+}
+
+/* ===== Number tabular ===== */
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ===== Drag region (Tauri) ===== */
+[data-tauri-drag-region] { -webkit-app-region: drag; user-select: none; }
+[data-tauri-drag-region] button,
+[data-tauri-drag-region] a,
+[data-tauri-drag-region] input { -webkit-app-region: no-drag; }

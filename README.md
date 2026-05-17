@@ -1,175 +1,125 @@
 # VintagePack
 
-Createur de modpacks pour Vintage Story - Une application web moderne permettant de parcourir, selectionner et telecharger des mods depuis le ModDB de Vintage Story.
+Application desktop pour **creer et installer des modpacks Vintage Story** directement dans ton jeu, sans intermediaire.
 
-**Demo en ligne : [vintagepack.vercel.app](https://vintagepack.vercel.app)**
-
-![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react) ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript) ![Tailwind](https://img.shields.io/badge/Tailwind-4.1-06B6D4?logo=tailwindcss) ![Vitest](https://img.shields.io/badge/Tests-63%20passing-6E9F18?logo=vitest) ![Vercel](https://img.shields.io/badge/Deployed-Vercel-000000?logo=vercel)
+![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript)
+![Rust](https://img.shields.io/badge/Rust-2021-DEA584?logo=rust)
+![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss)
 
 ## Fonctionnalites
 
-- **Parcourir les mods** - Explorez plus de 4700 mods depuis l'API VSModDB
-- **Recherche avancee** - Filtrez par nom, categorie, version du jeu, cote (client/serveur)
-- **Tri flexible** - Par telechargements, date, tendances, popularite
-- **Creation de modpack** - Selectionnez vos mods et gerez votre modpack
-- **Export/Import JSON** - Sauvegardez et partagez vos modpacks
-- **Telechargement** - Exportez en ZIP ou generez des scripts Bash/Batch
-- **Mode sombre** - Interface adaptee a vos preferences
-- **Responsive** - Fonctionne sur desktop et mobile
+- **Catalogue live** : 6000+ mods depuis l&apos;API officielle, recharges a la demande
+- **Recherche fuzzy** instantanee, filtres par cote / categorie / version du jeu
+- **Liste virtualisee** (`@tanstack/react-virtual`) : pas de lag meme avec tous les mods affiches
+- **Resolution automatique des dependances** : extrait `modinfo.json` du ZIP en streaming, ajoute les deps recursivement
+- **Detection d&apos;incompatibilites** : doublons, versions de jeu, regles manuelles
+- **Installation directe** dans `%APPDATA%\\VintagestoryData\\Mods` (ou ton dossier custom)
+- **Profils multiples** : sauvegarde plusieurs modpacks (Vanilla+, Tech, Magie...), chacun avec son dossier dedie si tu veux
+- **Scan des mods deja installes** : voir ce que tu as deja, deduire les versions
+- **Progression de telechargement** en temps reel, annulation possible
+- **Export** : JSON, scripts `.bat`/`.ps1`/`.sh`, liste de liens
+- **Hors-ligne** : une fois les details des mods en cache, ca fonctionne sans connexion (pour les mods deja consultes)
+- **Theme sombre** par defaut, animations fluides (Framer Motion)
+- **Petit binaire** : ~10 MB grace a Tauri 2 + WebView native
 
-## Technologies
+## Pre-requis
 
-| Categorie | Technologies |
-|-----------|-------------|
-| **Frontend** | React 19, TypeScript, Tailwind CSS 4 |
-| **State** | Zustand (store persistant) |
-| **Build** | Vite 7 |
-| **Tests** | Vitest, Testing Library |
-| **Icons** | Lucide React |
-| **Utils** | JSZip, FileSaver, DOMPurify |
-| **Deploy** | Vercel |
+### Pour utiliser l&apos;application
+
+Rien. Telecharge le binaire pour ton OS depuis Releases et lance-le.
+
+### Pour developper / compiler
+
+- **Node.js 20+** ([nodejs.org](https://nodejs.org/))
+- **Rust toolchain** ([rustup.rs](https://rustup.rs/))
+- **Tauri prerequisites** par OS : [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/)
+  - Windows : Microsoft C++ Build Tools + WebView2 (deja la sur Windows 10+)
+  - Linux : `libwebkit2gtk-4.1-dev`, `libssl-dev`, `build-essential`, etc.
+  - macOS : Xcode Command Line Tools
+
+## Demarrage en developpement
+
+```bash
+npm install
+npm run tauri:dev          # ouvre la fenetre desktop avec HMR
+```
+
+## Build de production
+
+```bash
+npm run tauri:build
+# produit src-tauri/target/release/bundle/{msi,deb,dmg,...}/VintagePack...
+```
 
 ## Architecture
 
 ```
-src/
-├── components/          # Composants React
-│   ├── ModCard.tsx          # Carte de mod
-│   ├── ModDetailsModal.tsx  # Modal details du mod
-│   ├── ModpackSidebar.tsx   # Barre laterale modpack
-│   ├── SearchFilters.tsx    # Filtres de recherche
-│   ├── Pagination.tsx       # Navigation pages
-│   └── ConfirmModal.tsx     # Modal de confirmation
-├── contexts/            # Contextes React
-│   ├── ThemeContext.tsx     # Theme clair/sombre
-│   ├── ToastContext.tsx     # Notifications toast
-│   └── AppDataContext.tsx   # Donnees globales (versions, tags)
-├── hooks/               # Hooks personnalises
-│   ├── useModSearch.ts      # Recherche et filtrage
-│   ├── useModpack.ts        # Gestion du modpack
-│   └── useModpackDownload.ts # Telechargement
-├── services/            # Services
-│   ├── api.ts               # Client API VSModDB
-│   └── download/            # Strategies de telechargement
-├── store/               # State management
-│   └── modpackStore.ts      # Store Zustand persistant
-├── types/               # Types TypeScript
-│   ├── mod.ts               # Types des mods
-│   └── result.ts            # Type Result<T,E>
-├── constants/           # Constantes
-│   └── index.ts             # Configuration API
-└── test/                # Infrastructure de test
-    ├── setup.ts             # Configuration Vitest
-    ├── test-utils.tsx       # Utilitaires de test
-    └── factories.ts         # Factories de donnees
+src-tauri/           Backend Rust (Tauri 2)
+  src/
+    lib.rs           Enregistre les commands Tauri
+    state.rs         Etat partage (reqwest client, flag d&apos;annulation)
+    error.rs         Type d&apos;erreur serialisable vers le front
+    api.rs           Proxy vers mods.vintagestory.at (search, details)
+    modinfo.rs       Extraction de modinfo.json depuis un ZIP (memoire ou disque)
+                     + cache par releaseid (dans dirs::data_local_dir)
+    install.rs       Telechargement parallele avec progression, prune, scan
+    paths.rs         Detection du dossier mods par OS, file picker
+    profile.rs       Sauvegarde/chargement des profils JSON dans config_dir
+  capabilities/      Permissions Tauri (fs, dialog, shell, opener)
+  tauri.conf.json    Config bundling, fenetres, plugins
+
+src/                 Front React + TypeScript
+  components/        Header, Sidebar, ModBrowser, ModCard, ModpackPanel,
+                     ModDetailsModal, SettingsModal, InstallProgressModal
+  lib/
+    queries.ts       Hooks TanStack Query
+    tauri.ts         Wrapper invoke() typed
+    packActions.ts   Logique async d&apos;ajout au pack + resolution deps
+    modpack.ts       Diagnostic (deps manquantes, incompat, conflits version)
+    filters.ts       Fuse.js fuzzy + filtres
+    export.ts        Generation .bat/.ps1/.sh/.json
+  store/             modpackStore, uiStore, settingsStore (Zustand + persist)
+  data/incompatibilities.json   Regles manuelles (PR welcomes)
 ```
 
-## Design Patterns
+## Comment ca marche
 
-- **Factory Pattern** - Creation de fixtures de test (`factories.ts`)
-- **Strategy Pattern** - Strategies de telechargement (ZIP, Scripts, Liens)
-- **Repository Pattern** - Service API avec abstraction
-- **Result Pattern** - Gestion d'erreurs type-safe (`Result<T,E>`)
-- **Decorator Pattern** - Wrapper de providers pour tests
-- **Observer Pattern** - Store Zustand reactif
+### Resolution des dependances
 
-## Installation
+1. L&apos;utilisateur clique &laquo; Ajouter &raquo; sur un mod
+2. Tauri appelle `/api/mod/:id` pour recuperer les releases
+3. Le mod est ajoute au pack avec le `latest` release
+4. En parallele, Tauri telecharge le ZIP du release, extrait `modinfo.json`,
+   parse les `dependencies`
+5. Pour chaque dependance trouvee, on cherche le mod correspondant dans le
+   catalogue et on l&apos;ajoute recursivement (marque `dep`)
+6. Cache aggressif par `releaseid` dans le dossier local de l&apos;app
 
-```bash
-# Cloner le repository
-git clone https://github.com/votre-username/vintagepack.git
-cd vintagepack
+### Installation
 
-# Installer les dependances
-npm install
+1. Pour chaque mod du pack, telechargement streame avec emission d&apos;evenements
+   `install:event` (progress, item-done, etc.)
+2. Ecriture atomique : `.zip.part` puis `rename` final
+3. Option `prune` : retire les zips du dossier qui ne sont pas dans le pack
+4. Option `overwrite` : remplace si meme nom de fichier
 
-# Lancer en developpement
-npm run dev
-```
+### Incompatibilites
 
-## Scripts
+- **Automatique** : meme `modidstr` deux fois (apres resolution), version
+  de jeu incompatible avec les releases du pack
+- **Manuelle** : `src/data/incompatibilities.json` (bundle dans l&apos;app),
+  permet de declarer des conflits connus de la communaute
 
-| Commande | Description |
-|----------|-------------|
-| `npm run dev` | Lancer le serveur de developpement |
-| `npm run build` | Build de production |
-| `npm run preview` | Preview du build |
-| `npm run lint` | Linter ESLint |
-| `npm test` | Tests en mode watch |
-| `npm run test:run` | Executer tous les tests |
-| `npm run test:coverage` | Tests avec couverture |
+## Pourquoi Tauri ?
 
-## Tests
-
-Le projet inclut 63 tests unitaires couvrant :
-
-- **Store** - 19 tests (modpackStore)
-- **Services** - 12 tests (API) + 10 tests (Download)
-- **Hooks** - 7 tests (useModpack)
-- **Components** - 15 tests (ConfirmModal)
-
-```bash
-# Lancer les tests
-npm run test:run
-
-# Avec couverture
-npm run test:coverage
-```
-
-## API
-
-L'application utilise l'API VSModDB via un proxy Vercel pour eviter les problemes CORS :
-
-| Endpoint | Description |
-|----------|-------------|
-| `/api/mods` | Liste des mods avec pagination et filtres |
-| `/api/mod/:id` | Details d'un mod specifique |
-| `/api/download` | Proxy de telechargement des fichiers |
-
-## Deploiement
-
-Le projet est deploye automatiquement sur Vercel :
-
-```bash
-# Deployer sur Vercel
-vercel --prod
-```
-
-**URL de production** : [vintagepack.vercel.app](https://vintagepack.vercel.app)
-
-## Structure du Modpack JSON
-
-```json
-{
-  "name": "Mon Modpack",
-  "description": "Description du modpack",
-  "gameVersion": "1.20.0",
-  "mods": [
-    {
-      "modidstr": "primitivesurvival",
-      "name": "Primitive Survival",
-      "version": "4.0.2",
-      "fileid": 66369,
-      "filename": "PrimitiveSurvival_4.0.2.zip",
-      "side": "both"
-    }
-  ],
-  "created": "2024-01-01T00:00:00.000Z"
-}
-```
-
-## Contribution
-
-1. Fork le projet
-2. Creer une branche (`git checkout -b feature/ma-fonctionnalite`)
-3. Commit les changements (`git commit -m 'Ajout de ma fonctionnalite'`)
-4. Push la branche (`git push origin feature/ma-fonctionnalite`)
-5. Ouvrir une Pull Request
+- Pas de probleme CORS : Rust fait les appels HTTP, pas le navigateur
+- Pas besoin d&apos;Electron (~200 MB) — un binaire ~10 MB
+- Acces filesystem natif : install directe dans le dossier mods
+- Memoire faible : utilise la WebView du systeme (WebView2 / WebKit)
+- Streaming des downloads avec emission d&apos;evenements vers le front
 
 ## Licence
 
 MIT
-
----
-
-Fait avec React et TypeScript pour la communaute Vintage Story.

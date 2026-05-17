@@ -1,165 +1,128 @@
-import { useState, lazy, Suspense, useCallback } from 'react';
-import { Package, Moon, Sun, Loader2 } from 'lucide-react';
-import { ModCard } from './components/ModCard';
-import { SearchFilters } from './components/SearchFilters';
-import { Pagination } from './components/Pagination';
-import { useModpackStore } from './store/modpackStore';
-import { useTheme } from './contexts/ThemeContext';
-import { useAppData } from './contexts/AppDataContext';
-import { useModSearch } from './hooks/useModSearch';
-import type { ModAsset } from './types/mod';
+import { useEffect, useState } from 'react';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { motion } from 'framer-motion';
+import { Header } from '@/components/Header';
+import { Sidebar } from '@/components/Sidebar';
+import { ModBrowser } from '@/components/ModBrowser';
+import { ModpackPanel } from '@/components/ModpackPanel';
+import { ModDetailsModal } from '@/components/ModDetailsModal';
+import { SettingsModal } from '@/components/SettingsModal';
+import { InstallProgressModal } from '@/components/InstallProgressModal';
+import { DataProvider } from '@/components/DataContext';
+import { useIncompatibilities, useMods } from '@/lib/queries';
+import { useUi } from '@/store/uiStore';
+import { AlertTriangle, RefreshCcw } from 'lucide-react';
 
-// Lazy load des composants lourds
-const ModDetailsModal = lazy(() => import('./components/ModDetailsModal').then(m => ({ default: m.ModDetailsModal })));
-const ModpackSidebar = lazy(() => import('./components/ModpackSidebar').then(m => ({ default: m.ModpackSidebar })));
+export function App() {
+  const mods = useMods();
+  const incompat = useIncompatibilities();
+  const theme = useUi(s => s.theme);
+  const panelSizes = useUi(s => s.panelSizes);
+  const setPanelSizes = useUi(s => s.setPanelSizes);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-function App() {
-  const targetGameVersion = useModpackStore((s) => s.gameVersion);
-  const { darkMode, toggleDarkMode } = useTheme();
-  const { gameVersions, tags } = useAppData();
-  const [selectedMod, setSelectedMod] = useState<ModAsset | null>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'system') {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      root.classList.toggle('dark', mq.matches);
+    } else {
+      root.classList.toggle('dark', theme === 'dark');
+    }
+  }, [theme]);
 
-  const handleSelectMod = useCallback((mod: ModAsset) => {
-    setSelectedMod(mod);
-  }, []);
-
-  const handleCloseModal = useCallback(() => {
-    setSelectedMod(null);
-  }, []);
-
-  const {
-    mods,
-    loading,
-    error,
-    totalCount,
-    currentPage,
-    totalPages,
-    filters,
-    setSearchText,
-    setSortBy,
-    setSide,
-    setGameVersion,
-    setSelectedTags,
-    setCurrentPage
-  } = useModSearch();
+  if (mods.isLoading) return <LoadingScreen />;
+  if (mods.isError || !mods.data) return <ErrorScreen onRetry={() => mods.refetch()} />;
 
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-900 flex flex-col">
-      {/* Header */}
-      <header className="bg-amber-700 dark:bg-amber-900 text-white shadow-lg">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Package size={32} />
-            <div>
-              <h1 className="text-xl font-bold">VintagePack</h1>
-              <p className="text-amber-200 text-sm">Createur de modpacks Vintage Story</p>
-            </div>
+    <DataProvider value={{ mods: mods.data, deps: {}, incompat: incompat.data ?? { rules: [] } }}>
+      <div className="h-screen flex flex-col">
+        <Header onOpenSettings={() => setSettingsOpen(true)} />
+        <div className="flex-1 min-h-0">
+          {/* Desktop : resizable 3-pane layout */}
+          <div className="hidden lg:block h-full">
+            <PanelGroup
+              direction="horizontal"
+              onLayout={setPanelSizes}
+              autoSaveId="vintagepack:layout"
+            >
+              <Panel defaultSize={panelSizes[0]} minSize={14} maxSize={32} className="bg-canvas-900/40">
+                <Sidebar />
+              </Panel>
+              <PanelResizeHandle />
+              <Panel defaultSize={panelSizes[1]} minSize={32}>
+                <ModBrowser />
+              </Panel>
+              <PanelResizeHandle />
+              <Panel defaultSize={panelSizes[2]} minSize={20} maxSize={42} className="bg-canvas-900/40">
+                <ModpackPanel />
+              </Panel>
+            </PanelGroup>
           </div>
-
-          <button
-            onClick={toggleDarkMode}
-            className="p-2 rounded-lg hover:bg-amber-600 dark:hover:bg-amber-800 transition-colors"
-            aria-label={darkMode ? 'Activer le mode clair' : 'Activer le mode sombre'}
-          >
-            {darkMode ? <Sun size={24} /> : <Moon size={24} />}
-          </button>
+          {/* Mobile : stacked, drawer for ModpackPanel */}
+          <div className="lg:hidden h-full flex flex-col">
+            <Sidebar />
+            <ModBrowser />
+            <ModpackPanel />
+          </div>
         </div>
-      </header>
-
-      {/* Main content */}
-      <div className="flex-1 flex">
-        {/* Mods grid */}
-        <main className="flex-1 p-6 overflow-auto">
-          <div className="max-w-6xl mx-auto">
-            <SearchFilters
-              searchText={filters.searchText}
-              onSearchChange={setSearchText}
-              sortBy={filters.sortBy}
-              onSortChange={setSortBy}
-              side={filters.side}
-              onSideChange={setSide}
-              gameVersion={filters.gameVersion}
-              onGameVersionChange={setGameVersion}
-              gameVersions={gameVersions}
-              selectedTags={filters.selectedTags}
-              onTagsChange={setSelectedTags}
-              availableTags={tags}
-            />
-
-            {/* Results count */}
-            <div className="mt-4 mb-4 text-sm text-gray-600 dark:text-gray-400">
-              {totalCount} mods trouves
-            </div>
-
-            {/* Loading state */}
-            {loading && (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="animate-spin text-amber-600" size={48} />
-              </div>
-            )}
-
-            {/* Error state */}
-            {error && (
-              <div className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 p-4 rounded-lg">
-                {error}
-              </div>
-            )}
-
-            {/* Mods grid */}
-            {!loading && !error && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {mods.map((mod) => (
-                    <ModCard
-                      key={mod.assetid}
-                      mod={mod}
-                      onSelect={handleSelectMod}
-                    />
-                  ))}
-                </div>
-
-                {mods.length === 0 && (
-                  <div className="text-center py-12 text-gray-500">
-                    Aucun mod trouve pour cette recherche
-                  </div>
-                )}
-
-                <Pagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={setCurrentPage}
-                />
-              </>
-            )}
-          </div>
-        </main>
-
-        {/* Sidebar */}
-        <Suspense fallback={
-          <div className="w-80 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 flex items-center justify-center">
-            <Loader2 className="animate-spin text-amber-600" size={32} />
-          </div>
-        }>
-          <ModpackSidebar />
-        </Suspense>
+        <ModDetailsModal />
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <InstallProgressModal />
       </div>
+    </DataProvider>
+  );
+}
 
-      {/* Modal */}
-      {selectedMod && (
-        <Suspense fallback={
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <Loader2 className="animate-spin text-white" size={48} />
-          </div>
-        }>
-          <ModDetailsModal
-            mod={selectedMod}
-            onClose={handleCloseModal}
-            targetGameVersion={targetGameVersion}
-          />
-        </Suspense>
-      )}
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6">
+      <motion.div
+        initial={{ scale: 0.6, opacity: 0, rotate: -12 }}
+        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 180, damping: 14 }}
+        className="relative"
+      >
+        <div className="size-16 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-700 grid place-items-center shadow-2xl shadow-brand-900/60">
+          <svg viewBox="0 0 24 24" className="size-8 text-canvas-950" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </svg>
+        </div>
+        <motion.div
+          className="absolute -inset-3 rounded-3xl border border-brand-500/30"
+          animate={{ scale: [1, 1.18, 1], opacity: [0.6, 0, 0.6] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
+        />
+      </motion.div>
+      <div className="text-center space-y-1">
+        <p className="font-display text-2xl text-canvas-50">VintagePack</p>
+        <p className="text-canvas-300 text-sm">Connexion a mods.vintagestory.at...</p>
+      </div>
     </div>
   );
 }
 
-export default App;
+function ErrorScreen({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5 px-6 text-center">
+      <div className="size-14 rounded-full bg-ember-500/15 border border-ember-500/30 grid place-items-center">
+        <AlertTriangle className="size-6 text-ember-400" />
+      </div>
+      <div className="space-y-2 max-w-md">
+        <h1 className="font-display text-2xl text-canvas-50">Catalogue indisponible</h1>
+        <p className="text-canvas-300 text-sm leading-relaxed">
+          Impossible de joindre <code className="font-mono text-xs text-brand-300">mods.vintagestory.at</code>.
+          Verifie ta connexion internet — l&apos;application a besoin de l&apos;API officielle pour fonctionner.
+        </p>
+      </div>
+      <button
+        onClick={onRetry}
+        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-500 text-canvas-950 font-medium hover:bg-brand-400 transition-colors shadow-lg shadow-brand-900/40"
+      >
+        <RefreshCcw className="size-4" /> Reessayer
+      </button>
+    </div>
+  );
+}

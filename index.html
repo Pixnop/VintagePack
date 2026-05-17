@@ -1,14 +1,27 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Créateur de modpacks pour Vintage Story" />
-    <title>VintagePack - Créateur de Modpacks</title>
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="Createur de modpacks pour Vintage Story - parcourez, selectionnez, gerez les dependances et exportez vos modpacks." />
+    <meta property="og:title" content="VintagePack" />
+    <meta property="og:description" content="Createur de modpacks pour Vintage Story." />
+    <meta property="og:type" content="website" />
+    <title>VintagePack - Createur de Modpacks</title>
+    <style>
+      html, body, #root { height: 100%; }
+      body { background: #0f172a; color: #e2e8f0; margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; }
+      #initial-loader { position: fixed; inset: 0; display: grid; place-items: center; }
+      #initial-loader span { width: 32px; height: 32px; border: 3px solid #334155; border-top-color: #84cc16; border-radius: 50%; animation: spin 0.7s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="initial-loader"><span></span></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

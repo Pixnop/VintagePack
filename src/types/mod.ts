@@ -1,105 +1,64 @@
-// Types pour l'API VSModDB v2
+export type ModSide = 'both' | 'client' | 'server';
 
-export interface ModAsset {
+export interface ModRelease {
+  releaseid: number;
+  fileid: number;
+  filename: string;
+  modversion: string;
+  created: string;
+  gameTags: string[];
+}
+
+export interface Mod {
+  modid: number;
   assetid: number;
   modidstr: string;
-  modid: number;
-  fileid: number;
-  file: ModFile;
-  modversion: string;
-  author: string;
   name: string;
-  text: string;
-  logofilename: string | null;
-  logofile: string | null;
-  homepageurl: string | null;
-  sourcecodeurl: string | null;
-  trailervideourl: string | null;
-  issuetrackerurl: string | null;
-  wikiurl: string | null;
+  summary: string;
+  author: string;
+  side: ModSide;
+  type: string;
+  logo: string | null;
+  tags: string[];
   downloads: number;
   follows: number;
   trendingpoints: number;
   comments: number;
-  side: 'both' | 'client' | 'server';
-  type: string;
-  tags: string[];
-  created: string;
-  lastmodified: string;
-  lastreleased: string | null;
-  statusid: number;
-}
-
-export interface ModFile {
-  fileid: number;
-  mainfile: string;
-  filename: string;
-  filesize: number;
-  downloads: number;
-  tags: FileTag[];
-  created: string;
-}
-
-export interface FileTag {
-  tagid: number;
-  name: string;
-  color: string;
-}
-
-export interface ModRelease {
-  releaseid: number;
-  mainfile: string;
-  filename: string;
-  fileid: number;
-  downloads: number;
-  tags: FileTag[];
-  modidstr: string;
-  modversion: string;
-  created: string;
-}
-
-export interface ModDetails extends ModAsset {
+  lastreleased: string;
+  latest: ModRelease | null;
   releases: ModRelease[];
-  screenshots: Screenshot[];
-  changelogs?: Changelog[];
 }
 
-export interface Screenshot {
-  fileid: number;
-  mainfile: string;
-  filename: string;
-  thumbnailfilename: string;
-  created: string;
+export interface DepEntry {
+  releaseid: number;
+  modid: string;
+  deps: Record<string, string>;
 }
 
-export interface Changelog {
-  modversion: string;
+export type DepsIndex = Record<string, DepEntry>;
+
+export interface IncompatibilityRule {
+  id: string;
+  reason: string;
+  severity: 'block' | 'warn';
+  mods: string[];
+}
+
+export interface IncompatibilityFile {
+  rules: IncompatibilityRule[];
+}
+
+export interface DataMeta {
+  generatedAt: string | null;
+  modCount: number;
+  releasesParsed: number;
+  releasesSkipped: number;
+  schemaVersion: number;
+}
+
+export interface ApiModDetailsLive {
   text: string;
+  homepageurl?: string;
+  sourcecodeurl?: string;
+  screenshots?: { fileid: number; filename: string; thumbnailfilename: string; created: string }[];
 }
-
-export interface ModListResponse {
-  mods: ModAsset[];
-  totalcount: number;
-}
-
-export interface ModpackMod {
-  modidstr: string;
-  name: string;
-  version: string;
-  fileid: number;
-  filename: string;
-  side: 'both' | 'client' | 'server';
-  logofile: string | null;
-}
-
-export interface Modpack {
-  name: string;
-  description: string;
-  gameVersion: string;
-  created: string;
-  mods: ModpackMod[];
-}
-
-export type SortBy = 'downloads' | 'lastreleased' | 'created' | 'trendingpoints' | 'comments' | 'follows' | 'asset.name';
-export type SortOrder = 'desc' | 'asc';
-export type ModSide = 'both' | 'client' | 'server';
