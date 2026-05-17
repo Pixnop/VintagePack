@@ -26,14 +26,14 @@ export function Header({ onOpenSettings }: Props) {
       <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand-500/40 to-transparent" />
       <div className="px-5 lg:px-7 py-3.5 flex items-center gap-4">
         <Logo />
-        <div className="hidden sm:block min-w-0 mr-2">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-canvas-300 font-medium">
-            Modpack Studio
-          </p>
-          <p className="text-[11px] text-canvas-300 leading-tight tabular">
+        <div className="hidden lg:flex flex-col items-start min-w-0 ml-2 leading-tight">
+          <span className="text-[10px] uppercase tracking-[0.18em] text-canvas-300 font-semibold">
+            En ligne
+          </span>
+          <span className="text-[12px] text-canvas-100 tabular">
             <span className="text-brand-300 font-mono">{mods.length.toLocaleString('fr-FR')}</span>{' '}
-            mods en ligne
-          </p>
+            <span className="text-canvas-300">mods</span>
+          </span>
         </div>
         <div className="flex-1" />
         <IconButton onClick={() => modsQuery.refetch()} label="Actualiser le catalogue">
@@ -63,27 +63,27 @@ export function Header({ onOpenSettings }: Props) {
 function Logo() {
   return (
     <motion.div
-      initial={{ rotate: -10, scale: 0.7, opacity: 0 }}
+      initial={{ rotate: -6, scale: 0.85, opacity: 0 }}
       animate={{ rotate: 0, scale: 1, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 220, damping: 16 }}
       className="flex items-center gap-2.5"
     >
-      <div className="relative">
-        <div className="size-9 rounded-xl bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 grid place-items-center shadow-lg shadow-brand-900/50">
-          <svg viewBox="0 0 24 24" className="size-5 text-canvas-950" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-            <path d="m3.3 7 8.7 5 8.7-5" />
-            <path d="M12 22V12" />
-          </svg>
-        </div>
-        <div className="absolute -inset-px rounded-xl border border-brand-400/30 pointer-events-none" />
+      <div className="relative size-10 rounded-xl bg-gradient-to-br from-canvas-800 via-canvas-900 to-canvas-950 border border-canvas-700/80 overflow-hidden shadow-[0_10px_24px_-10px_rgba(132,204,22,0.45)]">
+        <img
+          src="./favicon.svg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 size-full object-contain p-1"
+          draggable={false}
+        />
+        <div className="absolute -inset-px rounded-xl border border-brand-400/20 pointer-events-none" />
       </div>
       <div className="hidden md:flex flex-col leading-none">
         <span className="font-display text-[19px] font-semibold tracking-tight text-canvas-50">
           Vintage<span className="text-brand-400">Pack</span>
         </span>
-        <span className="text-[9px] uppercase tracking-[0.24em] text-canvas-300 font-mono mt-0.5">
-          v1.0
+        <span className="text-[9px] uppercase tracking-[0.24em] text-canvas-300 font-mono mt-1">
+          Modpack Studio
         </span>
       </div>
     </motion.div>

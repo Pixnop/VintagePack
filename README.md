@@ -53,6 +53,24 @@ npm run tauri:build
 # produit src-tauri/target/release/bundle/{msi,deb,dmg,...}/VintagePack...
 ```
 
+## Tests
+
+```bash
+npm test            # vitest en mode watch
+npm run test:run    # une passe
+npm run test:coverage
+```
+
+La suite couvre la logique métier :
+
+- `lib/format` — formatCount, version parsing/sorting, URL builders
+- `lib/filters` — fuzzy search, side / tags / gameVersion / sort
+- `lib/modpack` — diagnose (deps, incompat, conflits version, doublons), resolveDependencies (transitif)
+- `lib/export` — round-trip JSON v1
+- `store/modpackStore` — has, remove, pin, setEntryRelease, load, clear
+
+> **Tests Rust** : non disponibles sur le toolchain `x86_64-pc-windows-gnu` à cause d&apos;une erreur de chargement WebView2 dans les test binaries. Sur Linux/macOS et sur Windows-MSVC ils tourneraient (`cargo test` dans `src-tauri/`). La logique pure (parser modinfo, sanitize filenames) est suffisamment simple pour être testable manuellement via `npm run tauri:dev`.
+
 ## Architecture
 
 ```

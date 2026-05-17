@@ -416,3 +416,4 @@ pub async fn extract_modinfo_cached(
     std::fs::write(&cache_file, text)?;
     Ok(info)
 }
+

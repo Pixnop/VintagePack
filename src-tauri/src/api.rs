@@ -78,6 +78,9 @@ struct ApiV1ModDetails {
     type_: String,
     #[serde(default)]
     logo: Option<String>,
+    /// /api/mod/:id returns `logofile` instead of `logo`. Accept both.
+    #[serde(default)]
+    logofile: Option<String>,
     #[serde(default)]
     tags: Vec<String>,
     #[serde(default)]
@@ -109,22 +112,35 @@ struct ApiV1Release {
     releaseid: i64,
     filename: String,
     fileid: i64,
+    /// VS ModDB API is inconsistent: for some mods this is a list of
+    /// {tagid, name, color} objects (typical for older mods), for others it's
+    /// a plain list of strings (typical for newer "Fork" mods that adopted
+    /// the simpler format). We accept both shapes and normalise downstream.
     #[serde(default)]
-    tags: Vec<ApiV1ReleaseTag>,
+    tags: Vec<ApiV1ReleaseTagAny>,
     #[serde(default)]
     modversion: String,
     #[serde(default)]
     created: String,
 }
 
-#[derive(Deserialize, Serialize, Clone)]
-struct ApiV1ReleaseTag {
-    #[serde(default)]
-    tagid: i64,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    color: String,
+#[derive(Deserialize, Clone)]
+#[serde(untagged)]
+enum ApiV1ReleaseTagAny {
+    Object {
+        #[serde(default)]
+        name: String,
+    },
+    String(String),
+}
+
+impl ApiV1ReleaseTagAny {
+    fn into_name(self) -> String {
+        match self {
+            ApiV1ReleaseTagAny::Object { name } => name,
+            ApiV1ReleaseTagAny::String(s) => s,
+        }
+    }
 }
 
 /* ---------- Output types (mirror src/types/mod.ts) ---------- */
@@ -142,7 +158,12 @@ pub struct ModRelease {
 
 impl ModRelease {
     fn from_api(r: ApiV1Release) -> Self {
-        let game_tags: Vec<String> = r.tags.iter().map(|t| t.name.clone()).collect();
+        let game_tags: Vec<String> = r
+            .tags
+            .into_iter()
+            .map(ApiV1ReleaseTagAny::into_name)
+            .filter(|s| !s.is_empty())
+            .collect();
         ModRelease {
             releaseid: r.releaseid,
             fileid: r.fileid,
@@ -261,7 +282,7 @@ pub async fn get_mod_details(
         author: d.author,
         side: d.side,
         type_: d.type_,
-        logo: d.logo,
+        logo: d.logo.or(d.logofile),
         tags: d.tags,
         downloads: d.downloads,
         follows: d.follows,

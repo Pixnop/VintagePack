@@ -231,6 +231,34 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 /* ===== Number tabular ===== */
 .tabular { font-variant-numeric: tabular-nums; }
 
+/* ===== Semantic type roles ===== */
+.t-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: rgb(154 163 137 / 1);
+  font-weight: 600;
+}
+
+.t-mono { font-family: var(--font-mono); font-feature-settings: "ss01", "ss02"; letter-spacing: 0.02em; }
+
+.t-meta { font-size: 12px; line-height: 1.35; color: rgb(154 163 137 / 1); }
+
+/* ===== CTA shadow ===== */
+.shadow-cta { box-shadow: 0 8px 24px -12px rgba(132, 204, 22, 0.55); }
+.shadow-cta-hover { box-shadow: 0 12px 32px -10px rgba(132, 204, 22, 0.7); }
+
+/* ===== Header thread (accent hairline) ===== */
+.header-thread {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(132, 204, 22, 0.4), transparent);
+  pointer-events: none;
+}
+
 /* ===== Drag region (Tauri) ===== */
 [data-tauri-drag-region] { -webkit-app-region: drag; user-select: none; }
 [data-tauri-drag-region] button,
